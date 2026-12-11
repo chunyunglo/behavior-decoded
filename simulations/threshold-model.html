@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>門檻模型 — Behavior Decoded</title>
+<style>
+  :root { --bg:#10140e; --panel:#1a2016; --ink:#f2efe4; --muted:#a8b09a; --accent:#f2d24e; --accent2:#8a9468; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:"Noto Sans TC",system-ui,sans-serif; }
+  .wrap { max-width:880px; margin:0 auto; padding:28px 20px 48px; }
+  h1 { font-size:26px; margin:0 0 6px; }
+  .sub { color:var(--muted); line-height:1.7; margin:0 0 22px; }
+  .panel { background:var(--panel); border:1px solid #2b3424; border-radius:14px; padding:18px; }
+  canvas { width:100%; height:auto; display:block; }
+  .controls { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:14px 22px; margin-top:18px; }
+  label { font-size:14px; color:var(--muted); display:block; margin-bottom:6px; }
+  label b { color:var(--ink); font-variant-numeric:tabular-nums; }
+  input[type=range] { width:100%; accent-color:var(--accent); }
+  .seg { display:flex; gap:8px; }
+  .seg button { flex:1; padding:9px 0; border-radius:9px; border:1px solid #3a4630; background:transparent; color:var(--muted); cursor:pointer; font-size:14px; }
+  .seg button.on { background:var(--accent); color:#1c2017; border-color:var(--accent); font-weight:700; }
+  .row { display:flex; align-items:center; gap:16px; margin-top:20px; flex-wrap:wrap; }
+  #run { padding:11px 30px; border:none; border-radius:10px; background:var(--accent); color:#1c2017; font-size:16px; font-weight:700; cursor:pointer; }
+  #result { font-size:17px; }
+  #result b { color:var(--accent); font-size:22px; font-variant-numeric:tabular-nums; }
+  .note { color:var(--muted); line-height:1.8; margin-top:22px; font-size:15px; }
+  a { color:var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>平均意願一樣，一群全體跟上，一群完全不動</h1>
+  <p class="sub">1000 個人，每個人有一個門檻：看到多少比例的人做了，我才跟著做。兩群人的平均門檻相同，差別只在分布的形狀。調調看參數，找找雪球滾起來和滾不起來的分界。</p>
+  <div class="panel">
+    <canvas id="cv" width="820" height="420"></canvas>
+    <div class="controls">
+      <div>
+        <label>門檻分布</label>
+        <div class="seg">
+          <button id="distUniform" class="on">均勻分布</button>
+          <button id="distNormal">集中分布</button>
+        </div>
+      </div>
+      <div>
+        <label>平均門檻 <b id="meanVal">25%</b></label>
+        <input type="range" id="mean" min="5" max="60" value="25">
+      </div>
+      <div>
+        <label>分布寬度 <b id="spreadVal">50%</b></label>
+        <input type="range" id="spread" min="4" max="100" value="50">
+      </div>
+      <div>
+        <label>先動的人 <b id="seedVal">1%</b></label>
+        <input type="range" id="seed" min="1" max="30" value="1">
+      </div>
+    </div>
+    <div class="row">
+      <button id="run">跑模型</button>
+      <div id="result">按下「跑模型」，看雪球滾不滾得起來。</div>
+    </div>
+  </div>
+  <p class="note">這是 Granovetter 的門檻模型（1978）。集體行為的成敗，常常不取決於大家平均多想做，而取決於門檻的分布中間有沒有斷層：只要每一小群人動了、剛好推得動下一群，雪球就自己滾起來；中間一斷，推力就傳不過去。想推動一件事，找的不是平均意願最高的人群，是門檻連續不斷的那一群。<br><br>程式碼與其他模型：<a href="https://github.com/chunyunglo/behavior-decoded">github.com/chunyunglo/behavior-decoded</a>｜Behavior Decoded — 理解人類行為，不靠故事，靠模型。</p>
+</div>
+<script>
+const N = 1000, COLS = 50, ROWS = 20;
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+let dist = 'uniform', thresholds = [], active = [], timer = null;
+
+function gauss() { let u=0,v=0; while(!u)u=Math.random(); while(!v)v=Math.random();
+  return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
+
+function genThresholds() {
+  const mean = +document.getElementById('mean').value/100;
+  const spread = +document.getElementById('spread').value/100;
+  thresholds = Array.from({length:N}, () => {
+    let t = dist==='uniform' ? mean + (Math.random()-0.5)*spread
+                             : mean + gauss()*spread/4;
+    return Math.min(1, Math.max(0, t));
+  });
+  // sort so the grid reads as a landscape of thresholds
+  thresholds.sort((a,b)=>a-b);
+}
+
+function draw() {
+  const W=cv.width, H=cv.height, cw=W/COLS, ch=H/ROWS;
+  ctx.clearRect(0,0,W,H);
+  for (let i=0;i<N;i++) {
+    const x=(i%COLS)*cw, y=Math.floor(i/COLS)*ch;
+    if (active[i]) { ctx.fillStyle='#f2d24e'; }
+    else { const t=thresholds[i]; ctx.fillStyle=`rgba(138,148,104,${0.15+0.55*(1-t)})`; }
+    ctx.beginPath(); ctx.arc(x+cw/2, y+ch/2, Math.min(cw,ch)*0.34, 0, 7); ctx.fill();
+  }
+}
+
+function reset() {
+  genThresholds();
+  active = new Array(N).fill(false);
+  draw();
+}
+
+function run() {
+  clearInterval(timer); reset();
+  const seedFrac = +document.getElementById('seed').value/100;
+  for (let i=0;i<N*seedFrac;i++) active[i]=true;
+  let step=0; draw();
+  const res=document.getElementById('result');
+  timer=setInterval(()=>{
+    const frac=active.filter(Boolean).length/N;
+    let changed=false;
+    for (let i=0;i<N;i++) if(!active[i] && thresholds[i]<=frac){active[i]=true;changed=true;}
+    step++; draw();
+    const now=active.filter(Boolean).length/N;
+    if (!changed) {
+      clearInterval(timer);
+      res.innerHTML = now>0.95
+        ? `第 ${step} 步全體跟上，<b>${(now*100).toFixed(0)}%</b>。門檻沒有斷層，雪球自己滾完了。`
+        : `停在 <b>${(now*100).toFixed(0)}%</b>。推力傳不過去，分布中間有斷層。`;
+    } else {
+      res.innerHTML = `第 ${step} 步：<b>${(now*100).toFixed(0)}%</b> 已跟上…`;
+    }
+  }, 420);
+}
+
+document.getElementById('run').onclick=run;
+const bu=document.getElementById('distUniform'), bn=document.getElementById('distNormal');
+bu.onclick=()=>{dist='uniform';bu.classList.add('on');bn.classList.remove('on');reset();};
+bn.onclick=()=>{dist='normal';bn.classList.add('on');bu.classList.remove('on');reset();};
+for (const [id,out] of [['mean','meanVal'],['spread','spreadVal'],['seed','seedVal']]) {
+  const el=document.getElementById(id);
+  el.oninput=()=>{document.getElementById(out).textContent=el.value+'%'; reset();};
+}
+reset();
+</script>
+</body>
+</html>
