@@ -20,10 +20,12 @@ change the parameters, see what breaks.
 | File | Phenomenon | Result |
 |---|---|---|
 | `simulations/threshold_model.py` | Collective behavior tipping points (Granovetter threshold model) | Two populations with the same average threshold (0.25): uniform distribution cascades to 100% in 7 steps; concentrated distribution stalls at 1%. The shape of the distribution, not the average willingness, decides. |
+| `simulations/schelling_model.py` | Residential segregation from mild preferences (Schelling model) | 810 agents, each satisfied with just 30% same-type neighbors: same-type neighbors rise from 49.5% to 75.0% in 9 rounds. Nobody demanded a majority; the collective outcome is not the average of individual attitudes. |
 
 ## Run
 
 ```sh
 pip install numpy matplotlib
 python3 simulations/threshold_model.py
+python3 simulations/schelling_model.py
 ```

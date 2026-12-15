@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Schelling 隔離模型 — Behavior Decoded</title>
+<style>
+  :root { --bg:#10140e; --panel:#1a2016; --ink:#f2efe4; --muted:#a8b09a; --accent:#f2d24e; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:"Noto Sans TC",system-ui,sans-serif; }
+  .wrap { max-width:880px; margin:0 auto; padding:28px 20px 48px; }
+  h1 { font-size:26px; margin:0 0 6px; }
+  .sub { color:var(--muted); line-height:1.7; margin:0 0 22px; }
+  .panel { background:var(--panel); border:1px solid #2b3424; border-radius:14px; padding:18px; }
+  canvas { width:100%; max-width:560px; height:auto; display:block; margin:0 auto; border-radius:8px; }
+  .controls { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:14px 22px; margin-top:18px; }
+  label { font-size:14px; color:var(--muted); display:block; margin-bottom:6px; }
+  label b { color:var(--ink); font-variant-numeric:tabular-nums; }
+  input[type=range] { width:100%; accent-color:var(--accent); }
+  .row { display:flex; align-items:center; gap:16px; margin-top:20px; flex-wrap:wrap; }
+  #run { padding:11px 30px; border:none; border-radius:10px; background:var(--accent); color:#1c2017; font-size:16px; font-weight:700; cursor:pointer; }
+  #result { font-size:17px; }
+  #result b { color:var(--accent); font-size:22px; font-variant-numeric:tabular-nums; }
+  .note { color:var(--muted); line-height:1.8; margin-top:22px; font-size:15px; }
+  a { color:var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>每個人只要求 30% 鄰居跟自己一樣，城市還是自己分開了</h1>
+  <p class="sub">810 個人隨機住下，沒有人要求多數、沒有人討厭誰——每個人只要求周圍鄰居至少有一小部分跟自己一樣，不滿意就搬到空位去。調調看門檻，找找「溫和偏好」從什麼時候開始變成「完全分開」。</p>
+  <div class="panel">
+    <canvas id="cv" width="600" height="600"></canvas>
+    <div class="controls">
+      <div>
+        <label>要求同類鄰居至少 <b id="tolVal">30%</b></label>
+        <input type="range" id="tol" min="0" max="80" value="30">
+      </div>
+      <div>
+        <label>空位比例 <b id="emptyVal">10%</b></label>
+        <input type="range" id="empty" min="2" max="40" value="10">
+      </div>
+    </div>
+    <div class="row">
+      <button id="run">跑模型</button>
+      <div id="result">按下「跑模型」，看混居會不會自己分開。</div>
+    </div>
+  </div>
+  <p class="note">貼文裡的數字來自預設參數這一次模擬：30×30 格子、810 人、10% 空位、門檻 30%（seed 20261215），同類鄰居從 49.5%（144 人不滿意）變成 9 輪後的 75.0%（0 人不滿意）。你在這頁調參數重跑，數字會跟著變——看的是形狀，不是那一個數字。<br><br>這是 Schelling 的隔離模型（1971）。集體結果不是個人態度的平均：每個人都只是「不想當太少的那個」，互動跑完，整個城市就分開了。只問個人態度，常常解釋不了集體結果——結果是互動跑出來的。<br><br>Schelling, T. C. (1971). Dynamic models of segregation. <i>Journal of Mathematical Sociology</i>, <i>1</i>(2), 143–186. <a href="https://doi.org/10.1080/0022250X.1971.9989794">https://doi.org/10.1080/0022250X.1971.9989794</a><br><br>這篇的程式碼：<a href="https://github.com/chunyunglo/behavior-decoded/blob/main/simulations/schelling_model.py">simulations/schelling_model.py</a>｜其他模型：<a href="https://github.com/chunyunglo/behavior-decoded">github.com/chunyunglo/behavior-decoded</a>｜Behavior Decoded — 理解人類行為，不靠故事，靠模型。</p>
+</div>
+<script>
+const N = 30;
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+let grid = [], timer = null;
+
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function reset() {
+  const emptyRate = +document.getElementById('empty').value / 100;
+  const cells = shuffle(Array.from({length: N * N}, (_, i) => i));
+  grid = new Array(N * N).fill(0);
+  const occupied = cells.slice(0, Math.floor(N * N * (1 - emptyRate)));
+  occupied.forEach((idx, i) => { grid[idx] = i % 2 === 0 ? 1 : 2; });
+  draw();
+}
+
+function neighbors(r, c) {
+  const out = [];
+  for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+    if (!dr && !dc) continue;
+    const rr = r + dr, cc = c + dc;
+    if (rr >= 0 && rr < N && cc >= 0 && cc < N && grid[rr * N + cc] !== 0)
+      out.push(grid[rr * N + cc]);
+  }
+  return out;
+}
+
+function stats(tol) {
+  let sum = 0, count = 0, unhappy = 0;
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    const v = grid[r * N + c];
+    if (!v) continue;
+    const nb = neighbors(r, c);
+    if (!nb.length) continue;
+    const frac = nb.filter(x => x === v).length / nb.length;
+    sum += frac; count++;
+    if (frac < tol) unhappy++;
+  }
+  return { mean: count ? sum / count : 0, unhappy };
+}
+
+function draw() {
+  const s = cv.width / N;
+  const colors = ['#f3ead8', '#2e6b4f', '#e8b93c'];
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    ctx.fillStyle = colors[grid[r * N + c]];
+    ctx.fillRect(c * s, r * s, s, s);
+  }
+}
+
+function run() {
+  clearInterval(timer);
+  reset();
+  const tol = +document.getElementById('tol').value / 100;
+  const res = document.getElementById('result');
+  const init = stats(tol);
+  let round = 0;
+  res.innerHTML = `開始：同類鄰居 <b>${(init.mean * 100).toFixed(1)}%</b>，${init.unhappy} 人不滿意…`;
+  timer = setInterval(() => {
+    const unhappyCells = [], empties = [];
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      const v = grid[r * N + c];
+      if (!v) { empties.push(r * N + c); continue; }
+      const nb = neighbors(r, c);
+      if (nb.length && nb.filter(x => x === v).length / nb.length < tol)
+        unhappyCells.push(r * N + c);
+    }
+    round++;
+    if (!unhappyCells.length || round > 200) {
+      clearInterval(timer);
+      const fin = stats(tol);
+      res.innerHTML = fin.unhappy === 0
+        ? `同類鄰居從 ${(init.mean * 100).toFixed(1)}% 變 <b>${(fin.mean * 100).toFixed(1)}%</b>，${round} 輪後所有人都滿意了。沒有人要求多數。`
+        : `跑了 200 輪還沒安定：同類鄰居 <b>${(fin.mean * 100).toFixed(1)}%</b>，還剩 ${fin.unhappy} 人不滿意。門檻太高，怎麼搬都湊不滿。`;
+      draw();
+      return;
+    }
+    shuffle(unhappyCells); shuffle(empties);
+    const moves = Math.min(unhappyCells.length, empties.length);
+    const moving = unhappyCells.slice(0, moves).map(idx => grid[idx]);
+    for (let i = 0; i < moves; i++) grid[unhappyCells[i]] = 0;
+    for (let i = 0; i < moves; i++) grid[empties[i]] = moving[i];
+    draw();
+    const now = stats(tol);
+    res.innerHTML = `第 ${round} 輪：同類鄰居 <b>${(now.mean * 100).toFixed(1)}%</b>，還剩 ${now.unhappy} 人不滿意…`;
+  }, 450);
+}
+
+document.getElementById('run').onclick = run;
+for (const [id, out] of [['tol', 'tolVal'], ['empty', 'emptyVal']]) {
+  const el = document.getElementById(id);
+  el.oninput = () => { document.getElementById(out).textContent = el.value + '%'; clearInterval(timer); reset(); };
+}
+reset();
+</script>
+</body>
+</html>
