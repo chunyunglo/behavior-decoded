@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>累積優勢模型 — Behavior Decoded</title>
+<meta name="description" content="100 位品質完全相同的創作者、10,000 名觀眾。只加一條「越多人追蹤越容易被看見」的回饋，前 10 名就拿走三分之一觀眾。調調看回饋強度。">
+<style>
+  :root { --bg:#10140e; --panel:#1a2016; --ink:#f2efe4; --muted:#a8b09a; --accent:#f2d24e; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:"Noto Sans TC",system-ui,sans-serif; }
+  .wrap { max-width:760px; margin:0 auto; padding:36px 20px 56px; }
+  h1 { font-size:27px; margin:0 0 10px; line-height:1.4; }
+  p { color:var(--muted); line-height:1.85; }
+  .panel { background:var(--panel); border:1px solid #2b3424; border-radius:14px; padding:20px 22px; margin:22px 0; }
+  label { display:block; margin:14px 0 6px; font-size:15px; }
+  input[type=range] { width:100%; accent-color:var(--accent); }
+  button { background:var(--accent); color:#10140e; border:0; border-radius:10px; padding:11px 22px; font-size:16px; font-weight:700; cursor:pointer; margin-top:16px; }
+  canvas { width:100%; height:auto; display:block; margin-top:18px; }
+  .stats { display:flex; gap:14px; flex-wrap:wrap; margin-top:16px; }
+  .stat { flex:1; min-width:140px; background:var(--bg); border:1px solid #2b3424; border-radius:12px; padding:14px; }
+  .stat b { display:block; font-size:24px; color:var(--accent); }
+  .stat span { color:var(--muted); font-size:13px; line-height:1.6; }
+  a { color:var(--accent); }
+  .foot { font-size:14px; margin-top:26px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>品質完全相同，差距全是回饋迴路跑出來的</h1>
+  <p>100 位創作者，品質一模一樣。10,000 名觀眾一個一個進來，每人追蹤一位。唯一的變數是：觀眾選人的時候，有多在意「這個人已經有多少追蹤者」。回饋強度 0 代表只看品質（所以完全隨機）；強度越高，越多人追蹤的人越容易被下一個人看見。</p>
+  <div class="panel">
+    <label>回饋強度：<b id="alphaVal">1.0</b>（0 = 只看品質，2 = 幾乎只看人氣）</label>
+    <input type="range" id="alpha" min="0" max="2" step="0.1" value="1">
+    <label>觀眾人數：<b id="audVal">10,000</b></label>
+    <input type="range" id="audience" min="1000" max="30000" step="1000" value="10000">
+    <button id="run">跑一次</button>
+    <canvas id="chart" width="700" height="380"></canvas>
+    <div class="stats">
+      <div class="stat"><b id="top1">–</b><span>第 1 名拿走的觀眾比例</span></div>
+      <div class="stat"><b id="top10">–</b><span>前 10 名拿走的觀眾比例</span></div>
+      <div class="stat"><b id="median">–</b><span>中位數創作者的追蹤者</span></div>
+    </div>
+  </div>
+  <p>在強度 1.0 跑 200 次取平均：前 10 名拿走 33.1% 的觀眾（無回饋時 11.8%），中位數創作者只剩 69 人（無回饋時 100 人）。沒有任何人比較有才華——差距是「被看見」本身累積出來的。這就是 Merton 說的馬太效應：有的，還要加給他。</p>
+  <p>也要小心反過來的誤讀：這個模型證明的是「光靠回饋就能製造出很大的差距」，不是「現實裡的差距都跟品質無關」。模型的作用是把一個機制單獨拆出來量，不是替現實下結論。</p>
+  <p class="foot">程式碼：<a href="https://github.com/chunyunglo/behavior-decoded/blob/main/simulations/cumulative_advantage.py">cumulative_advantage.py</a>｜
+  Merton, R. K. (1968). The Matthew effect in science. <i>Science</i>, <i>159</i>(3810), 56–63. <a href="https://doi.org/10.1126/science.159.3810.56">https://doi.org/10.1126/science.159.3810.56</a>｜
+  <a href="../index.html">回到 Behavior Decoded 模型庫</a></p>
+</div>
+<script>
+const CREATORS = 100;
+function simulate(alpha, audience) {
+  const followers = new Array(CREATORS).fill(0);
+  for (let i = 0; i < audience; i++) {
+    let total = 0;
+    const weights = followers.map(f => { const w = Math.pow(f + 1, alpha); total += w; return w; });
+    let r = Math.random() * total, pick = 0;
+    while (r > weights[pick]) { r -= weights[pick]; pick++; }
+    followers[pick]++;
+  }
+  return followers.sort((a, b) => b - a);
+}
+function draw(dist, audience) {
+  const c = document.getElementById('chart'), ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, c.width, c.height);
+  const max = dist[0] * 1.1, padL = 46, padB = 30, padT = 12;
+  const W = c.width - padL - 10, H = c.height - padB - padT;
+  ctx.strokeStyle = '#2b3424'; ctx.fillStyle = '#a8b09a'; ctx.font = '12px sans-serif';
+  for (let i = 0; i <= 4; i++) {
+    const y = padT + H * i / 4, v = Math.round(max * (1 - i / 4));
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + W, y); ctx.stroke();
+    ctx.fillText(v, 6, y + 4);
+  }
+  ctx.fillText('創作者排名（由多到少）', padL + W / 2 - 60, c.height - 8);
+  ctx.beginPath();
+  dist.forEach((v, i) => {
+    const x = padL + W * i / (CREATORS - 1), y = padT + H * (1 - v / max);
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  });
+  ctx.strokeStyle = '#f2d24e'; ctx.lineWidth = 2.4; ctx.stroke();
+  ctx.lineTo(padL + W, padT + H); ctx.lineTo(padL, padT + H); ctx.closePath();
+  ctx.fillStyle = 'rgba(242,210,78,0.16)'; ctx.fill();
+  const pct = n => (100 * n / audience).toFixed(1) + '%';
+  document.getElementById('top1').textContent = pct(dist[0]);
+  document.getElementById('top10').textContent = pct(dist.slice(0, 10).reduce((a, b) => a + b, 0));
+  document.getElementById('median').textContent = Math.round((dist[49] + dist[50]) / 2) + ' 人';
+}
+function run() {
+  const alpha = parseFloat(document.getElementById('alpha').value);
+  const audience = parseInt(document.getElementById('audience').value);
+  draw(simulate(alpha, audience), audience);
+}
+document.getElementById('alpha').addEventListener('input', e =>
+  document.getElementById('alphaVal').textContent = parseFloat(e.target.value).toFixed(1));
+document.getElementById('audience').addEventListener('input', e =>
+  document.getElementById('audVal').textContent = parseInt(e.target.value).toLocaleString());
+document.getElementById('run').addEventListener('click', run);
+run();
+</script>
+</body>
+</html>
