@@ -4,6 +4,66 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>門檻模型 — Behavior Decoded</title>
+<meta name="description" content="Granovetter 門檻模型互動模擬：平均意願一樣的兩群人，一群全體跟上，一群完全不動。差別只在門檻分布的形狀。自己調參數，找找雪球滾起來的分界。">
+<link rel="canonical" href="https://chunyunglo.github.io/behavior-decoded/simulations/threshold-model.html">
+<meta name="author" content="羅俊詠 Chun-Yung Lo">
+<meta property="og:site_name" content="Behavior Decoded">
+<meta property="og:type" content="article">
+<meta property="og:title" content="門檻模型 — Behavior Decoded">
+<meta property="og:description" content="Granovetter 門檻模型互動模擬：平均意願一樣的兩群人，一群全體跟上，一群完全不動。差別只在門檻分布的形狀。自己調參數，找找雪球滾起來的分界。">
+<meta property="og:url" content="https://chunyunglo.github.io/behavior-decoded/simulations/threshold-model.html">
+<meta property="og:locale" content="zh_TW">
+<meta property="og:image" content="https://chunyunglo.github.io/behavior-decoded/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Behavior Decoded — 用模型理解人類行為">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="門檻模型 — Behavior Decoded">
+<meta name="twitter:description" content="Granovetter 門檻模型互動模擬：平均意願一樣的兩群人，一群全體跟上，一群完全不動。差別只在門檻分布的形狀。自己調參數，找找雪球滾起來的分界。">
+<meta name="twitter:image" content="https://chunyunglo.github.io/behavior-decoded/og-image.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebApplication",
+      "@id": "https://chunyunglo.github.io/behavior-decoded/simulations/threshold-model.html#app",
+      "url": "https://chunyunglo.github.io/behavior-decoded/simulations/threshold-model.html",
+      "name": "門檻模型：雪球為什麼滾得起來",
+      "description": "Granovetter 門檻模型互動模擬：平均意願一樣的兩群人，一群全體跟上，一群完全不動。差別只在門檻分布的形狀。自己調參數，找找雪球滾起來的分界。",
+      "inLanguage": "zh-Hant",
+      "applicationCategory": "EducationalApplication",
+      "operatingSystem": "Any (web browser)",
+      "isAccessibleForFree": true,
+      "image": "https://chunyunglo.github.io/behavior-decoded/og-image.png",
+      "author": {
+        "@id": "https://chunyunglo.github.io/#person"
+      },
+      "isPartOf": {
+        "@id": "https://chunyunglo.github.io/behavior-decoded/#website"
+      }
+    },
+    {
+      "@type": "Person",
+      "@id": "https://chunyunglo.github.io/#person",
+      "name": "羅俊詠",
+      "alternateName": [
+        "Chun-Yung Yong Lo",
+        "羅俊詠",
+        "Yong Lo"
+      ],
+      "url": "https://chunyunglo.github.io/",
+      "sameAs": [
+        "https://github.com/chunyunglo",
+        "https://www.threads.com/@human__behavior__decode"
+      ]
+    }
+  ]
+}
+</script>
+<!-- Google Analytics (GA4) — shared with chunyunglo.github.io -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-EGE2LT03JY"></script>
+<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag("js",new Date());gtag("config","G-EGE2LT03JY");</script>
 <style>
   :root { --bg:#10140e; --panel:#1a2016; --ink:#f2efe4; --muted:#a8b09a; --accent:#f2d24e; --accent2:#8a9468; }
   * { box-sizing:border-box; }
